@@ -17,32 +17,49 @@
 <body>
 <div class="card">
   <h2>📤 OwnBlox Upload</h2>
-  <p>Upload gambar, video, atau audio. Link berlaku beberapa jam.</p>
+  <p>Upload gambar, video, atau audio (maks 100 MB). Link berlaku beberapa jam.</p>
   <div class="drop" id="drop">Klik atau jatuhkan file di sini</div>
   <input type="file" id="file" accept="image/*,video/*,audio/*" hidden>
   <div id="result"></div>
 </div>
-<script>
+<script type="module">
+  import { upload } from './blob-client.js';
   const drop = document.getElementById('drop');
   const input = document.getElementById('file');
   const result = document.getElementById('result');
   drop.onclick = () => input.click();
   drop.ondragover = (e) => e.preventDefault();
-  drop.ondrop = (e) => { e.preventDefault(); upload(e.dataTransfer.files[0]); };
-  input.onchange = () => upload(input.files[0]);
-  async function upload(file) {
+  drop.ondrop = (e) => { e.preventDefault(); doUpload(e.dataTransfer.files[0]); };
+  input.onchange = () => doUpload(input.files[0]);
+  function getKey() {
+    let key = localStorage.getItem('ownblox-upload-key');
+    if (key === null) {
+      key = prompt('Masukkan kunci upload (UPLOAD_KEY yang kamu set di Vercel). Kosongkan kalau tidak pakai kunci.') || '';
+      localStorage.setItem('ownblox-upload-key', key);
+    }
+    return key;
+  }
+  async function doUpload(file) {
     if (!file) return;
-    result.textContent = 'Mengupload ' + file.name + '...';
+    if (file.size > 100 * 1024 * 1024) { result.textContent = '❌ File lebih dari 100 MB'; return; }
+    const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
+    const name = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4) + '.' + ext;
+    result.textContent = 'Mengupload ' + file.name + '... 0%';
     try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'content-type': file.type || 'application/octet-stream', 'x-filename': file.name },
-        body: file
+      const blob = await upload(name, file, {
+        access: 'public',
+        handleUploadUrl: '/api/client-upload',
+        headers: { 'x-upload-key': getKey() },
+        contentType: file.type || undefined,
+        onUploadProgress: ({ percentage }) => {
+          result.textContent = 'Mengupload ' + file.name + '... ' + Math.round(percentage) + '%';
+        },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload gagal');
-      result.innerHTML = '✅ Berhasil (expired ' + data.expires + ')<br><a href="' + data.url + '">' + data.url + '</a><br><button onclick="navigator.clipboard.writeText(\'' + data.url + '\')">Salin Link</button>';
+      const link = location.origin + '/f/' + blob.pathname;
+      result.innerHTML = '✅ Berhasil<br><a href="' + link + '">' + link + '</a><br><button id="copy">Salin Link</button>';
+      document.getElementById('copy').onclick = () => navigator.clipboard.writeText(link);
     } catch (e) {
+      if (/kunci|unauthorized|401/i.test(e.message || '')) localStorage.removeItem('ownblox-upload-key');
       result.textContent = '❌ ' + e.message;
     }
   }

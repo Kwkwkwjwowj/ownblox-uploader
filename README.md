@@ -15,3 +15,7 @@ POST /api/upload
 - Balas: `{ url, pathname, size, expires }`
 
 GET /api/cleanup — hapus file expired (dijalankan cron tiap jam).
+
+POST /api/client-upload — jalur upload langsung ke Blob (token sebentar,
+header x-upload-key kalau UPLOAD_KEY diset). Dipakai halaman web, file
+sampai 100 MB tanpa kena batas 4,5 MB function Vercel.

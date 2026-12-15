@@ -53,7 +53,7 @@ export default async function handler(req, res) {
 
   const expireHours = Number(process.env.EXPIRE_HOURS || 6);
   return res.status(200).json({
-    url: blob.url,
+    url: process.env.PUBLIC_BASE_URL ? `${process.env.PUBLIC_BASE_URL.replace(/\/$/, '')}/f/${blob.pathname}` : blob.url,
     pathname: blob.pathname,
     size: buffer.length,
     expires: `${expireHours} jam`,
