@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OwnBlox Upload</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0; display:flex; min-height:100vh; align-items:center; justify-content:center; margin:0; padding:16px; box-sizing:border-box; }
+  .card { background:#1e293b; border-radius:16px; padding:28px; max-width:440px; width:100%; text-align:center; }
+  .drop { border:2px dashed #475569; border-radius:12px; padding:36px 16px; cursor:pointer; }
+  .drop:hover { border-color:#38bdf8; }
+  #result { margin-top:16px; word-break:break-all; }
+  a { color:#38bdf8; }
+  button { background:#0284c7; color:#fff; border:0; border-radius:8px; padding:10px 18px; cursor:pointer; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>📤 OwnBlox Upload</h2>
+  <p>Upload gambar, video, atau audio. Link berlaku beberapa jam.</p>
+  <div class="drop" id="drop">Klik atau jatuhkan file di sini</div>
+  <input type="file" id="file" accept="image/*,video/*,audio/*" hidden>
+  <div id="result"></div>
+</div>
+<script>
+  const drop = document.getElementById('drop');
+  const input = document.getElementById('file');
+  const result = document.getElementById('result');
+  drop.onclick = () => input.click();
+  drop.ondragover = (e) => e.preventDefault();
+  drop.ondrop = (e) => { e.preventDefault(); upload(e.dataTransfer.files[0]); };
+  input.onchange = () => upload(input.files[0]);
+  async function upload(file) {
+    if (!file) return;
+    result.textContent = 'Mengupload ' + file.name + '...';
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'content-type': file.type || 'application/octet-stream', 'x-filename': file.name },
+        body: file
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload gagal');
+      result.innerHTML = '✅ Berhasil (expired ' + data.expires + ')<br><a href="' + data.url + '">' + data.url + '</a><br><button onclick="navigator.clipboard.writeText(\'' + data.url + '\')">Salin Link</button>';
+    } catch (e) {
+      result.textContent = '❌ ' + e.message;
+    }
+  }
+</script>
+</body>
+</html>
