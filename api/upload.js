@@ -1,4 +1,4 @@
-import { put } from "@vercel/blob";
+import { put, list, del } from "@vercel/blob";
 
 export const config = { api: { bodyParser: false } };
 
@@ -35,6 +35,14 @@ export default async function handler(req, res) {
   }
   const buffer = Buffer.concat(chunks);
   if (buffer.length === 0) return res.status(400).json({ error: "File kosong" });
+
+  // Bersih-bersih sekalian: hapus file expired (cron Hobby cuma 1x sehari)
+  try {
+    const expireMs = Number(process.env.EXPIRE_HOURS || 6) * 60 * 60 * 1000;
+    const page = await list({ limit: 1000 });
+    const old = page.blobs.filter((b) => Date.now() - new Date(b.uploadedAt).getTime() > expireMs);
+    if (old.length) await del(old.map((b) => b.url));
+  } catch {}
 
   const name = randomName(filename);
   const blob = await put(name, buffer, {
